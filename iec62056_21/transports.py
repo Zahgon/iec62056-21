@@ -38,97 +38,7 @@ class BaseTransport:
         :param timeout:
         :return:
         """
-        start_chars = [b"\x01", b"\x02"]
-        end_chars = [b"\x03", b"\x04"]
-        total_data = b""
-        packets = 0
-        start_char_received = False
-        start_char = None
-        end_char = None
-        timeout = timeout or self.timeout
-
-        while True:
-
-            in_data = b""
-            duration: float = 0.0
-            start_time = time.time()
-            while True:
-                b = self.recv(1)
-
-                duration = time.time() - start_time
-                if duration > self.timeout:
-                    raise TimeoutError(f"Read in {self.__class__.__name__} timed out")
-                if not start_char_received:
-                    # is start char?
-                    if b in start_chars:
-                        in_data += b
-                        start_char_received = True
-                        start_char = b
-                        continue
-                    else:
-                        continue
-                else:
-                    # is end char?
-                    if b in end_chars:
-                        in_data += b
-                        end_char = b
-                        break
-                    else:
-                        in_data += b
-                        continue
-
-            packets += 1
-
-            bcc = self.recv(1)
-            in_data += bcc
-            logger.debug(
-                f"Received {in_data!r} over transport: {self.__class__.__name__}"
-            )
-
-            if start_char == b"\x01":
-                # This is a command message, probably Password challange.
-                total_data += in_data
-                break
-
-            if end_char == b"\x04":  # EOT (partial read)
-                # we received a partial block
-                if not utils.bcc_valid(in_data):
-                    # Nack and read again
-                    self.send(constants.NACK.encode(constants.ENCODING))
-                    continue
-                else:
-                    # ack and read next
-                    self.send(constants.ACK.encode(constants.ENCODING))
-                    # remove bcc and eot and add line end.
-                    in_data = in_data[:-2] + constants.LINE_END.encode(
-                        constants.ENCODING
-                    )
-                    if packets > 1:
-                        # remove the leading STX
-                        in_data = in_data[1:]
-
-                    total_data += in_data
-                    continue
-
-            if end_char == b"\x03":
-                # Either it was the only message or we got the last message.
-                if not utils.bcc_valid(in_data):
-                    # Nack and read again
-                    self.send(constants.NACK.encode(constants.ENCODING))
-                    continue
-                else:
-                    if packets > 1:
-                        in_data = in_data[1:]  # removing the leading STX
-                    total_data += in_data
-                    if packets > 1:
-                        # The last bcc is not correct compared to the whole
-                        # message. But we have verified all the bccs along the way so
-                        # we just compute it so the message is usable.
-                        total_data = utils.add_bcc(total_data[:-1])
-
-                    break
-
-        return total_data
+        pass
 
     def simple_read(
         self,
@@ -139,38 +49,7 @@ class BaseTransport:
         """
         A more flexible read for use with some messages.
         """
-        _start_char = utils.ensure_bytes(start_char)
-        _end_char = utils.ensure_bytes(end_char)
-
-        in_data = b""
-        start_char_received = False
-        timeout = timeout or self.timeout
-        duration: float = 0.0
-        start_time = time.time()
-        while True:
-            b = self.recv(1)
-            duration = time.time() - start_time
-            if duration > self.timeout:
-                raise TimeoutError(f"Read in {self.__class__.__name__} timed out")
-            if not start_char_received:
-                # is start char?
-                if b == _start_char:
-                    in_data += b
-                    start_char_received = True
-                    continue
-                else:
-                    continue
-            else:
-                # is end char?
-                if b == _end_char:
-                    in_data += b
-                    break
-                else:
-                    in_data += b
-                    continue
-
-        logger.debug(f"Received {in_data!r} over transport: {self.__class__.__name__}")
-        return in_data
+        pass
 
     def send(self, data: bytes) -> None:
         """
@@ -178,8 +57,7 @@ class BaseTransport:
 
         :param data:
         """
-        self._send(data)
-        logger.debug(f"Sent {data!r} over transport: {self.__class__.__name__}")
+        pass
 
     def _send(self, data: bytes) -> None:
         """
@@ -195,7 +73,7 @@ class BaseTransport:
 
         :param chars:
         """
-        return self._recv(chars)
+        pass
 
     def _recv(self, chars: int) -> bytes:
         """
@@ -234,28 +112,13 @@ class SerialTransport(BaseTransport):
         """
         Creates a serial port.
         """
-        self.port = serial.Serial(
-            self.port_name,
-            baudrate=baudrate,
-            parity=serial.PARITY_EVEN,
-            stopbits=serial.STOPBITS_ONE,
-            bytesize=serial.SEVENBITS,
-            writeTimeout=0,
-            timeout=self.timeout / 2,
-            rtscts=False,
-            dsrdtr=False,
-            xonxoff=False,
-        )
+        pass
 
     def disconnect(self) -> None:
         """
         Closes and removes the serial port.
         """
-        if self.port is None:
-            raise TransportError("Serial port is closed.")
-
-        self.port.close()
-        self.port = None
+        pass
 
     def _send(self, data: bytes) -> None:
         """
@@ -263,11 +126,7 @@ class SerialTransport(BaseTransport):
 
         :param data:
         """
-        if self.port is None:
-            raise TransportError("Serial port is closed.")
-
-        self.port.write(data)
-        self.port.flush()
+        pass
 
     def _recv(self, chars: int = 1) -> bytes:
         """
@@ -275,10 +134,7 @@ class SerialTransport(BaseTransport):
 
         :param chars:
         """
-        if self.port is None:
-            raise TransportError("Serial port is closed.")
-
-        return self.port.read(chars)
+        pass
 
     def switch_baudrate(self, baud: int) -> None:
         """
@@ -286,22 +142,7 @@ class SerialTransport(BaseTransport):
 
         :param baud:
         """
-        if self.port is None:
-            raise TransportError("Serial port is closed.")
-
-        logger.info(f"Switching baudrate to: {baud}")
-        self.port = self.port = serial.Serial(
-            self.port_name,
-            baudrate=baud,
-            parity=serial.PARITY_EVEN,
-            stopbits=serial.STOPBITS_ONE,
-            bytesize=serial.SEVENBITS,
-            writeTimeout=0,
-            timeout=self.timeout,
-            rtscts=False,
-            dsrdtr=False,
-            xonxoff=False,
-        )
+        pass
 
     def __repr__(self):
         return (
@@ -327,21 +168,13 @@ class TcpTransport(BaseTransport):
         """
         Connects the socket to the device network interface.
         """
-
-        if not self.socket:
-            self.socket = self._get_socket()
-        logger.debug(f"Connecting to {self.address}")
-        self.socket.connect(self.address)
+        pass
 
     def disconnect(self) -> None:
         """
         Closes and removes the socket.
         """
-        if self.socket is None:
-            raise TransportError("Socket is closed")
-
-        self.socket.close()
-        self.socket = None
+        pass
 
     def _send(self, data: bytes) -> None:
         """
@@ -349,10 +182,7 @@ class TcpTransport(BaseTransport):
 
         :param data:
         """
-        if self.socket is None:
-            raise TransportError("Socket is closed")
-
-        self.socket.sendall(data)
+        pass
 
     def _recv(self, chars: int = 1) -> bytes:
         """
@@ -360,14 +190,7 @@ class TcpTransport(BaseTransport):
 
         :param chars:
         """
-        if self.socket is None:
-            raise TransportError("Socket is closed")
-
-        try:
-            b = self.socket.recv(chars)
-        except (OSError, IOError, socket.timeout, socket.error) as e:
-            raise TransportError from e
-        return b
+        pass
 
     def switch_baudrate(self, baud: int) -> None:
         """
@@ -381,9 +204,7 @@ class TcpTransport(BaseTransport):
         """
         Create a correct socket.
         """
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(self.timeout)
-        return s
+        pass
 
     def __repr__(self):
         return (

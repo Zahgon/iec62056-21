@@ -7,22 +7,15 @@ from iec62056_21 import constants, utils, exceptions
 
 
 def datetime_is_aware(d):
-    return d.tzinfo is not None and d.tzinfo.utcoffset(d) is not None
+    pass
 
 
 def format_datetime(dt):
-    if datetime_is_aware(dt):
-        raise ValueError("Lis200 does not handle timezone aware datetime objects.")
-    return dt.strftime("%Y-%m-%d,%H:%M:%S")
+    pass
 
 
 def parse_datetime(datetime_string, utc_offset=None):
-    date = datetime.strptime(datetime_string, "%Y-%m-%d,%H:%M:%S")
-
-    if utc_offset:
-        offset_tz = timezone(timedelta(seconds=utc_offset))
-        date = date.replace(tzinfo=offset_tz)
-    return date
+    pass
 
 
 class ArchiveReadoutCommand(Iec6205621Data):
@@ -87,18 +80,7 @@ class ArchiveReadoutCommand(Iec6205621Data):
         pass
 
     def to_representation(self):
-        if self.partial_blocks:
-            command = "R3"
-            rows_per_block = self.rows_per_block
-        else:
-            command = "R1"
-            rows_per_block = ""
-
-        rep = (
-            f"{constants.SOH}{command}{constants.STX}{self.archive}:V.{self.attribute}"
-            f"({self.position};{self.start};{self.end};{rows_per_block}){constants.ETX}"
-        )
-        return utils.add_bcc(rep)
+        pass
 
     def __repr__(self):
         return (
@@ -144,39 +126,7 @@ class ArchiveReadout:
 
     @property
     def data(self):
-        data_points = list()
-        _addresses = self.addresses.data_block.data_lines[0].data_sets
-        _units = self.units.data_block.data_lines[0].data_sets
-
-        for line in self.values.data_block.data_lines:
-
-            # other positions are refered without initial 0. But that wont work when
-            # referenceing a list.
-            datetime_index = self.datetime_position - 1
-
-            timestamp = parse_datetime(
-                datetime_string=line.data_sets[datetime_index].value,
-                utc_offset=self.utc_offset,
-            )
-
-            for i, data_set in enumerate(line.data_sets):
-
-                # Strip of all left leading zeros since we don't need them.
-                _address = _addresses[i].value.lstrip("0")
-                if _units[i].value:
-                    _unit = _units[i].value
-                else:
-                    _unit = None
-                _value = data_set.value
-                _timestamp = timestamp
-
-                data_point = ArchiveDataPoint(
-                    timestamp=_timestamp, value=_value, address=_address, unit=_unit
-                )
-
-                data_points.append(data_point)
-
-        return data_points
+        pass
 
 
 class Lis200Exception(Exception):
@@ -372,14 +322,4 @@ class Lis200ErrorParser(exceptions.Iec6206521BaseErrorParser):
         self.regex_for_error = re.compile(r"^#(\d{4})")
 
     def check_for_errors(self, answer_response):
-        errors = list()
-        for item in answer_response.data:
-            error = re.search(self.regex_for_error, item.value)
-            if error:
-                error_text = error.group(1)
-                error_nr = int(error_text.lstrip("0"))
-                errors.append(error_nr)
-
-        # just raise the first error
-        if errors:
-            raise self.ERROR_MAP[errors[0]]()
+        pass
